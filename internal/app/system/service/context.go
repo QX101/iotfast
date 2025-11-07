@@ -73,3 +73,12 @@ func (s *contextServiceImpl) GetUserId(ctx context.Context) uint64 {
 	}
 	return 0
 }
+
+// GetTenantId 获取当前登录用户的租户ID
+func (s *contextServiceImpl) GetTenantId(ctx context.Context) uint64 {
+	user := s.GetLoginUser(ctx)
+	if user != nil {
+		return user.TenantId
+	}
+	return 0
+}

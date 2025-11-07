@@ -20,6 +20,7 @@ type DeviceInfo struct {
 	Logo      string      `orm:"logo" json:"logo"`            // logo
 	Monitor   int         `orm:"monitor" json:"monitor"`      // 是否监视
 	Location  int         `orm:"location" json:"location"`    // 地理位置
+	TenantId  uint64      `orm:"tenant_id" json:"tenantId"`   // 租户ID
 	CreatedAt *gtime.Time `orm:"created_at" json:"createdAt"` // 创建时间
 	UpdatedAt *gtime.Time `orm:"updated_at" json:"updatedAt"` // 修改时间
 }
