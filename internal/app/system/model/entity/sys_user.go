@@ -22,6 +22,7 @@ type SysUser struct {
 	Sex           int         `json:"sex"           description:"性别;0:保密,1:男,2:女"`
 	Avatar        string      `json:"avatar"        description:"用户头像"`
 	DeptId        uint64      `json:"deptId"        description:"部门id"`
+	TenantId      uint64      `json:"tenantId"      description:"租户ID"`
 	Remark        string      `json:"remark"        description:"备注"`
 	IsAdmin       int         `json:"isAdmin"       description:"是否后台管理员 1 是  0   否"`
 	Address       string      `json:"address"       description:"联系地址"`

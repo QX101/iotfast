@@ -15,6 +15,7 @@ import (
 	"github.com/xiaodingding/iotfast/internal/app/device/dao"
 	"github.com/xiaodingding/iotfast/internal/app/device/model"
 	systemConsts "github.com/xiaodingding/iotfast/internal/app/system/consts"
+	systemService "github.com/xiaodingding/iotfast/internal/app/system/service"
 	"github.com/xiaodingding/iotfast/library/libErr"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -54,6 +55,11 @@ func (s *deviceInfoImpl) List(ctx context.Context, req *device.DeviceInfoSearchR
 	}
 
 	m := dao.DeviceInfo.Ctx(ctx)
+	// 添加租户ID过滤
+	tenantId := systemService.Context().GetTenantId(ctx)
+	if tenantId > 0 {
+		m = m.Where(dao.DeviceInfo.Columns().TenantId+" = ?", tenantId)
+	}
 	if req.Name != "" {
 		m = m.Where(dao.DeviceInfo.Columns().Name+" like ?", "%"+req.Name+"%")
 	}
@@ -177,7 +183,13 @@ func (s *deviceInfoImpl) Get(ctx context.Context, id int) (info *model.DeviceInf
 		err = gerror.New("参数错误")
 		return
 	}
-	err = dao.DeviceInfo.Ctx(ctx).LeftJoin(dao.DeviceStatus.Table(), dao.DeviceStatus.Table()+"."+dao.DeviceStatus.Columns().Id+"="+dao.DeviceInfo.Table()+"."+dao.DeviceInfo.Columns().Id).Where(dao.DeviceInfo.Columns().Id, id).Scan(&info)
+	m := dao.DeviceInfo.Ctx(ctx).LeftJoin(dao.DeviceStatus.Table(), dao.DeviceStatus.Table()+" ."+dao.DeviceStatus.Columns().Id+"="+dao.DeviceInfo.Table()+" ."+dao.DeviceInfo.Columns().Id)
+	// 添加租户ID过滤
+	tenantId := systemService.Context().GetTenantId(ctx)
+	if tenantId > 0 {
+		m = m.Where(dao.DeviceInfo.Columns().TenantId+" = ?", tenantId)
+	}
+	err = m.Where(dao.DeviceInfo.Columns().Id, id).Scan(&info)
 	if err != nil {
 		g.Log().Error(ctx, err)
 		return
@@ -198,10 +210,21 @@ func (s *deviceInfoImpl) GetAllInfo(ctx context.Context, id int, sn string) (inf
 
 	g.Log().Printf(ctx, "id:%v, sn:%v", id, sn)
 
+	// 添加租户ID过滤
+	tenantId := systemService.Context().GetTenantId(ctx)
+	
 	if id != 0 {
-		err = dao.DeviceInfo.Ctx(ctx).LeftJoin(dao.DeviceStatus.Table(), dao.DeviceStatus.Table()+"."+dao.DeviceStatus.Columns().DeviceId+"="+dao.DeviceInfo.Table()+"."+dao.DeviceInfo.Columns().Id).Where(dao.DeviceInfo.Columns().Id, id).Scan(&info.Info)
+		m := dao.DeviceInfo.Ctx(ctx).LeftJoin(dao.DeviceStatus.Table(), dao.DeviceStatus.Table()+" ."+dao.DeviceStatus.Columns().DeviceId+"="+dao.DeviceInfo.Table()+" ."+dao.DeviceInfo.Columns().Id)
+		if tenantId > 0 {
+			m = m.Where(dao.DeviceInfo.Columns().TenantId+" = ?", tenantId)
+		}
+		err = m.Where(dao.DeviceInfo.Columns().Id, id).Scan(&info.Info)
 	} else if len(sn) > 0 {
-		err = dao.DeviceInfo.Ctx(ctx).LeftJoin(dao.DeviceStatus.Table(), dao.DeviceStatus.Table()+"."+dao.DeviceStatus.Columns().DeviceId+"="+dao.DeviceInfo.Table()+"."+dao.DeviceInfo.Columns().Id).Where(dao.DeviceInfo.Columns().Sn, sn).Scan(&info.Info)
+		m := dao.DeviceInfo.Ctx(ctx).LeftJoin(dao.DeviceStatus.Table(), dao.DeviceStatus.Table()+" ."+dao.DeviceStatus.Columns().DeviceId+"="+dao.DeviceInfo.Table()+" ."+dao.DeviceInfo.Columns().Id)
+		if tenantId > 0 {
+			m = m.Where(dao.DeviceInfo.Columns().TenantId+" = ?", tenantId)
+		}
+		err = m.Where(dao.DeviceInfo.Columns().Sn, sn).Scan(&info.Info)
 	} else {
 		err = gerror.New("参数错误")
 		return
@@ -235,14 +258,38 @@ func (s *deviceInfoImpl) GetAllInfo(ctx context.Context, id int, sn string) (inf
 
 // Add 添加
 func (s *deviceInfoImpl) Add(ctx context.Context, req *device.DeviceInfoAddReq) (err error) {
-	_, err = dao.DeviceInfo.Ctx(ctx).Insert(req)
+	// 添加租户ID
+	tenantId := systemService.Context().GetTenantId(ctx)
+	if tenantId > 0 {
+		// 创建一个新的结构体，包含租户ID
+		deviceInfo := g.Map{
+			"name":     req.Name,
+			"group":    req.Group,
+			"sn":       req.Sn,
+			"pwd":      req.Pwd,
+			"kind":     req.Kind,
+			"logo":     req.Logo,
+			"monitor":  req.Monitor,
+			"location": req.Location,
+			"tenant_id": tenantId,
+		}
+		_, err = dao.DeviceInfo.Ctx(ctx).Insert(deviceInfo)
+	} else {
+		// 没有租户ID时直接插入
+		_, err = dao.DeviceInfo.Ctx(ctx).Insert(req)
+	}
 	return
 }
 
 // Edit 修改
 func (s *deviceInfoImpl) Edit(ctx context.Context, req *device.DeviceInfoEditReq) error {
-	_, err := dao.DeviceInfo.Ctx(ctx).FieldsEx(dao.DeviceInfo.Columns().Id, dao.DeviceInfo.Columns().CreatedAt).Where(dao.DeviceInfo.Columns().Id, req.Id).
-		Update(req)
+	m := dao.DeviceInfo.Ctx(ctx).FieldsEx(dao.DeviceInfo.Columns().Id, dao.DeviceInfo.Columns().CreatedAt).Where(dao.DeviceInfo.Columns().Id, req.Id)
+	// 添加租户ID过滤
+	tenantId := systemService.Context().GetTenantId(ctx)
+	if tenantId > 0 {
+		m = m.Where(dao.DeviceInfo.Columns().TenantId+" = ?", tenantId)
+	}
+	_, err := m.Update(req)
 	return err
 }
 
@@ -252,7 +299,13 @@ func (s *deviceInfoImpl) DeleteByIds(ctx context.Context, ids []int) (err error)
 		err = gerror.New("参数错误")
 		return
 	}
-	_, err = dao.DeviceInfo.Ctx(ctx).Delete(dao.DeviceInfo.Columns().Id+" in (?)", ids)
+	m := dao.DeviceInfo.Ctx(ctx).Delete(dao.DeviceInfo.Columns().Id+" in (?)", ids)
+	// 添加租户ID过滤
+	tenantId := systemService.Context().GetTenantId(ctx)
+	if tenantId > 0 {
+		m = m.Where(dao.DeviceInfo.Columns().TenantId+" = ?", tenantId)
+	}
+	_, err = m.Delete()
 	if err != nil {
 		g.Log().Error(ctx, err)
 		err = gerror.New("删除失败")

@@ -21,6 +21,7 @@ type LoginUserRes struct {
 	IsAdmin      int    `orm:"is_admin"         json:"isAdmin"`      // 是否后台管理员 1 是  0   否
 	Avatar       string `orm:"avatar" json:"avatar"`                 //头像
 	DeptId       uint64 `orm:"dept_id"       json:"deptId"`          //部门id
+	TenantId     uint64 `orm:"tenant_id"       json:"tenantId"`      //租户ID
 }
 
 // SysUserRoleDeptRes 带有部门、角色、岗位信息的用户数据
